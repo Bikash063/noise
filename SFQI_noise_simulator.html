@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Noise Channel Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg:       #070b14;
+    --bg1:      #0d1526;
+    --bg2:      #111e35;
+    --bg3:      #162240;
+    --border:   rgba(99,179,255,0.12);
+    --border2:  rgba(99,179,255,0.22);
+    --accent:   #38bdf8;
+    --accent2:  #818cf8;
+    --green:    #34d399;
+    --amber:    #fbbf24;
+    --red:      #f87171;
+    --pink:     #f472b6;
+    --text:     #e2eaf8;
+    --muted:    #6b85a8;
+    --glow:     0 0 24px rgba(56,189,248,0.18);
+    --glow2:    0 0 40px rgba(56,189,248,0.10);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+
+  .page { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px 24px 48px; }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; gap: 20px;
+    border-bottom: 1px solid var(--border2);
+    padding-bottom: 20px; margin-bottom: 28px;
+  }
+  .logo-icon {
+    width: 44px; height: 44px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; box-shadow: var(--glow);
+  }
+  header h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  header p  { font-size: 0.78rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+
+  /* ── Main layout ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg1);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(56,189,248,0.4), transparent);
+  }
+  .card-title {
+    font-size: 0.65rem; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); display: inline-block;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* ── Sliders ── */
+  .slider-group { margin-bottom: 14px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .slider-header label { font-size: 0.75rem; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .slider-val {
+    font-size: 0.85rem; font-weight: 700; color: var(--accent);
+    font-family: 'Space Mono', monospace; min-width: 36px; text-align: right;
+  }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: var(--bg3); border-radius: 4px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    border: 2px solid var(--bg); transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+  input[type=range].green::-webkit-slider-thumb  { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  input[type=range].amber::-webkit-slider-thumb  { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  input[type=range].red::-webkit-slider-thumb    { background: var(--red);   box-shadow: 0 0 10px var(--red); }
+  .slider-track-green { background: linear-gradient(90deg, var(--green), #065f46) !important; }
+
+  /* ── Channel tabs ── */
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+  .tab {
+    flex: 1; padding: 8px 4px; text-align: center; font-size: 0.72rem;
+    font-weight: 600; letter-spacing: 0.04em; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); color: var(--muted); background: transparent;
+    transition: all 0.2s; font-family: 'Syne', sans-serif;
+  }
+  .tab:hover { border-color: var(--border2); color: var(--text); }
+  .tab.active-phase  { background: rgba(52,211,153,0.12); border-color: var(--green); color: var(--green); box-shadow: 0 0 12px rgba(52,211,153,0.15); }
+  .tab.active-amp    { background: rgba(251,191,36,0.12);  border-color: var(--amber); color: var(--amber); box-shadow: 0 0 12px rgba(251,191,36,0.15); }
+  .tab.active-depol  { background: rgba(248,113,113,0.12); border-color: var(--red);   color: var(--red);   box-shadow: 0 0 12px rgba(248,113,113,0.15); }
+
+  /* ── Concurrence list ── */
+  .conc-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 6px;
+    background: var(--bg2); border: 1px solid var(--border);
+    transition: border-color 0.2s;
+  }
+  .conc-item:hover { border-color: var(--border2); }
+  .conc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .conc-label { font-size: 0.72rem; color: var(--muted); flex: 1; font-family: 'Space Mono', monospace; }
+  .conc-val { font-size: 0.88rem; font-weight: 700; font-family: 'Space Mono', monospace; }
+
+  /* ── Right column ── */
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* ── Metrics strip ── */
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .metric-card {
+    background: var(--bg1); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 18px;
+    position: relative; overflow: hidden;
+  }
+  .metric-card::after {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    border-radius: 0 0 14px 14px;
+  }
+  .metric-card.m-blue::after   { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+  .metric-card.m-amber::after  { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+  .metric-card.m-red::after    { background: linear-gradient(90deg, transparent, var(--red), transparent); }
+  .metric-card.m-purple::after { background: linear-gradient(90deg, transparent, var(--accent2), transparent); }
+  .metric-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .metric-val   { font-size: 1.8rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+  .metric-sub   { font-size: 0.65rem; color: var(--muted); margin-top: 6px; font-family: 'Space Mono', monospace; }
+
+  /* ── Charts row ── */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chart-card { background: var(--bg1); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+  .chart-card h3 { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+  .chart-wrap { position: relative; height: 200px; }
+
+
+
+  /* ── DM toggle ── */
+  .dm-section { background: var(--bg1); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+  .dm-toggle-btn {
+    background: none; border: 1px solid var(--border2); border-radius: 8px;
+    color: var(--accent); font-size: 0.75rem; font-family: 'Space Mono', monospace;
+    padding: 7px 14px; cursor: pointer; transition: all 0.2s;
+    margin-bottom: 14px;
+  }
+  .dm-toggle-btn:hover { background: rgba(56,189,248,0.08); }
+  .dm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .dm-block h4 { font-size: 0.65rem; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .dm-block pre {
+    font-family: 'Space Mono', monospace; font-size: 0.6rem; color: var(--green);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; line-height: 1.6; overflow-x: auto;
+  }
+
+  .dm-block canvas { display:block; background:var(--bg); }
+
+  /* ── Legend card ── */
+  .legend-card { padding: 16px; }
+  .leg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.72rem; font-family: 'Space Mono', monospace; color: var(--muted); }
+  .leg-line { width: 24px; height: 3px; border-radius: 2px; }
+  .leg-dot-sm { width: 8px; height: 8px; border-radius: 50%; }
+  .leg-note { font-size: 0.62rem; color: var(--muted); margin-top: 10px; line-height: 1.6; border-top: 1px solid var(--border); padding-top: 10px; }
+
+  /* ── State equation display ── */
+  .state-eq {
+    font-family: 'Space Mono', monospace; font-size: 0.78rem;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; color: var(--accent);
+    margin-top: 12px; text-align: center;
+  }
+
+  /* ── Animated pulse on key metrics ── */
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(56,189,248,0); }
+    50%       { box-shadow: 0 0 0 3px rgba(56,189,248,0.12); }
+  }
+  .metric-card { animation: pulse-border 3s ease-in-out infinite; }
+  .metric-card.m-amber  { animation-delay: 0.75s; }
+  .metric-card.m-red    { animation-delay: 1.5s; }
+  .metric-card.m-purple { animation-delay: 2.25s; }
+
+  /* ── Section divider ── */
+  .section-label {
+    font-size: 0.65rem; font-weight: 600; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-icon">⚛</div>
+    <div>
+      <h1>Quantum Noise Channel Simulator</h1>
+      <p>Two-qubit entangled state &nbsp;|ψ⟩ = α|00⟩ + β|11⟩ &nbsp;·&nbsp; Phase · Amplitude · Depolarizing</p>
+    </div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- ═══ LEFT PANEL ═══ -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Quantum State -->
+      <div class="card">
+        <div class="card-title">Quantum State</div>
+        <div class="slider-group">
+          <div class="slider-header">
+            <label>α (amplitude)</label>
+            <span class="slider-val" id="v-alpha">0.71</span>
+          </div>
+          <input type="range" id="sl-alpha" min="0" max="100" value="71" step="1" oninput="update()">
+        </div>
+        <div class="state-eq" id="state-eq">|ψ⟩ = 0.71|00⟩ + 0.70|11⟩</div>
+      </div>
+
+      <!-- Noise Channel -->
+      <div class="card">
+        <div class="card-title">Noise Channel</div>
+        <div class="tabs">
+          <button class="tab active-phase" id="tab-phase" onclick="setChannel('phase')">Phase</button>
+          <button class="tab" id="tab-amp"   onclick="setChannel('amp')">Amplitude</button>
+          <button class="tab" id="tab-depol" onclick="setChannel('depol')">Depolar.</button>
+        </div>
+
+        <div id="ctrl-phase">
+          <div class="slider-group">
+            <div class="slider-header"><label>γ (both qubits)</label><span class="slider-val" id="v-g">0.30</span></div>
+            <input type="range" class="green" id="sl-g" min="0" max="100" value="30" step="1" oninput="update()">
+          </div>
+        </div>
+        <div id="ctrl-amp" style="display:none">
+          <div class="slider-group">
+            <div class="slider-header"><label>λ (both qubits)</label><span class="slider-val" id="v-l">0.20</span></div>
+            <input type="range" class="amber" id="sl-l" min="0" max="100" value="20" step="1" oninput="update()">
+          </div>
+        </div>
+        <div id="ctrl-depol" style="display:none">
+          <div class="slider-group">
+            <div class="slider-header"><label>p (both qubits)</label><span class="slider-val" id="v-p">0.15</span></div>
+            <input type="range" class="red" id="sl-p" min="0" max="100" value="15" step="1" oninput="update()">
+          </div>
+        </div>
+      </div>
+
+      <!-- Concurrence Values -->
+      <div class="card">
+        <div class="card-title">Concurrence Values</div>
+        <div class="conc-item">
+          <div class="conc-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8;"></div>
+          <span class="conc-label">Original C</span>
+          <span class="conc-val" id="cv-orig" style="color:#38bdf8;">—</span>
+        </div>
+        <div class="conc-item">
+          <div class="conc-dot" style="background:#34d399;box-shadow:0 0 6px #34d399;"></div>
+          <span class="conc-label">Phase damp.</span>
+          <span class="conc-val" id="cv-phase" style="color:#34d399;">—</span>
+        </div>
+        <div class="conc-item">
+          <div class="conc-dot" style="background:#fbbf24;box-shadow:0 0 6px #fbbf24;"></div>
+          <span class="conc-label">Amplitude d.</span>
+          <span class="conc-val" id="cv-amp" style="color:#fbbf24;">—</span>
+        </div>
+        <div class="conc-item">
+          <div class="conc-dot" style="background:#f87171;box-shadow:0 0 6px #f87171;"></div>
+          <span class="conc-label">Depolarizing</span>
+          <span class="conc-val" id="cv-depol" style="color:#f87171;">—</span>
+        </div>
+      </div>
+
+    </div><!-- end left -->
+
+    <!-- ═══ RIGHT COLUMN ═══ -->
+    <div class="right-col">
+
+      <!-- Metrics -->
+      <div class="metrics-row">
+        <div class="metric-card m-blue">
+          <div class="metric-label">Original C(ρ)</div>
+          <div class="metric-val" id="m-orig" style="color:#38bdf8;">—</div>
+          <div class="metric-sub">|ψ⟩ = α|00⟩ + β|11⟩</div>
+        </div>
+        <div class="metric-card m-amber">
+          <div class="metric-label">After active channel</div>
+          <div class="metric-val" id="m-noisy" style="color:#fbbf24;">—</div>
+          <div class="metric-sub" id="m-noisy-lbl">phase damping</div>
+        </div>
+        <div class="metric-card m-red">
+          <div class="metric-label">Entanglement loss ΔC</div>
+          <div class="metric-val" id="m-loss" style="color:#f87171;">—</div>
+          <div class="metric-sub">C₀ − C_noise</div>
+        </div>
+        <div class="metric-card m-purple">
+          <div class="metric-label">Purity Tr(ρ²)</div>
+          <div class="metric-val" id="m-purity" style="color:#818cf8;">—</div>
+          <div class="metric-sub">after active channel</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <h3>Concurrence vs noise parameter</h3>
+          <div class="chart-wrap"><canvas id="chart-curve"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>Channel comparison at current α</h3>
+          <div class="chart-wrap"><canvas id="chart-bar"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Density matrices (visual heatmaps) -->
+      <div class="dm-section">
+        <button class="dm-toggle-btn" onclick="toggleDM(this)">▶ Show density matrices</button>
+        <div id="dm-body" style="display:none">
+          <div class="dm-grid">
+            <div class="dm-block">
+              <h4>Original ρ</h4>
+              <canvas id="dm-canvas-orig" width="200" height="200" style="border-radius:8px;border:1px solid rgba(99,179,255,0.12);"></canvas>
+            </div>
+            <div class="dm-block">
+              <h4 id="dm-noisy-lbl">After noise</h4>
+              <canvas id="dm-canvas-noisy" width="200" height="200" style="border-radius:8px;border:1px solid rgba(99,179,255,0.12);"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end right -->
+  </div><!-- end main-grid -->
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// QUANTUM MATH ENGINE
+// ═══════════════════════════════════════════════════════════
+
+// Complex number ops: [re, im]
+const C = {
+  add: (a,b)=>[a[0]+b[0],a[1]+b[1]],
+  sub: (a,b)=>[a[0]-b[0],a[1]-b[1]],
+  mul: (a,b)=>[a[0]*b[0]-a[1]*b[1], a[0]*b[1]+a[1]*b[0]],
+  conj:(a)  =>[a[0],-a[1]],
+  re:  (a)  =>a[0],
+  abs: (a)  =>Math.sqrt(a[0]*a[0]+a[1]*a[1]),
+};
+const r = x=>[x,0];
+
+// 4×4 complex matrix
+const m4=()=>Array.from({length:16},()=>[0,0]);
+const mg=(M,i,j)=>M[i*4+j];
+const ms=(M,i,j,v)=>{M[i*4+j]=v;};
+function m4mul(A,B){
+  const R=m4();
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+    let s=[0,0];
+    for(let k=0;k<4;k++) s=C.add(s,C.mul(mg(A,i,k),mg(B,k,j)));
+    ms(R,i,j,s);
+  }
+  return R;
+}
+function m4dag(A){
+  const R=m4();
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++) ms(R,i,j,C.conj(mg(A,j,i)));
+  return R;
+}
+function m4add(A,B){return A.map((v,i)=>C.add(v,B[i]));}
+
+// Kronecker product 2×2 → 4×4
+function kron(A,B){
+  const R=m4();
+  for(let i=0;i<2;i++) for(let j=0;j<2;j++) for(let k=0;k<2;k++) for(let l=0;l<2;l++)
+    ms(R,i*2+k,j*2+l,C.mul(A[i*2+j],B[k*2+l]));
+  return R;
+}
+
+// Build ρ for |ψ⟩ = α|00⟩ + β|11⟩
+function buildRho(alpha){
+  const beta=Math.sqrt(Math.max(0,1-alpha*alpha));
+  const psi=[[alpha,0],[0,0],[0,0],[beta,0]];
+  const R=m4();
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++) ms(R,i,j,C.mul(psi[i],C.conj(psi[j])));
+  return R;
+}
+
+// Kraus operators
+function kPhase(g){
+  return [[r(1),r(0),r(0),r(Math.sqrt(1-g))],[r(0),r(0),r(0),r(Math.sqrt(g))]];
+}
+function kAmp(l){
+  return [[r(1),r(0),r(0),r(Math.sqrt(1-l))],[r(0),r(Math.sqrt(l)),r(0),r(0)]];
+}
+function kDepol(p){
+  const s=Math.sqrt(1-p), sp=p>0?Math.sqrt(p/3):0;
+  return [
+    [r(s),r(0),r(0),r(s)],
+    [r(0),r(sp),r(sp),r(0)],
+    [r(0),[0,-sp],[0,sp],r(0)],
+    [r(sp),r(0),r(0),r(-sp)],
+  ];
+}
+
+// Apply noise: ρ' = Σ (Ej⊗Ek) ρ (Ej⊗Ek)†
+function applyNoise(rho,K1,K2){
+  let R=m4();
+  for(const e1 of K1) for(const e2 of K2){
+    const E=kron(e1,e2), Ed=m4dag(E);
+    R=m4add(R,m4mul(m4mul(E,rho),Ed));
+  }
+  // normalize
+  let tr=C.re(mg(R,0,0))+C.re(mg(R,1,1))+C.re(mg(R,2,2))+C.re(mg(R,3,3));
+  if(tr>0) R=R.map(v=>[v[0]/tr,v[1]/tr]);
+  return R;
+}
+
+// Concurrence (X-state formula)
+function concurrence(rho){
+  const r00=Math.max(0,C.re(mg(rho,0,0)));
+  const r11=Math.max(0,C.re(mg(rho,1,1)));
+  const r22=Math.max(0,C.re(mg(rho,2,2)));
+  const r33=Math.max(0,C.re(mg(rho,3,3)));
+  const r03=C.abs(mg(rho,0,3));
+  const r12=C.abs(mg(rho,1,2));
+  return Math.max(0, 2*r03-2*Math.sqrt(r11*r22), 2*r12-2*Math.sqrt(r00*r33));
+}
+
+
+// Purity Tr(ρ²)
+function purity(rho){
+  let tr=0;
+  for(let i=0;i<4;i++){let s=[0,0]; for(let k=0;k<4;k++) s=C.add(s,C.mul(mg(rho,i,k),mg(rho,k,i))); tr+=C.re(s);}
+  return Math.min(1,Math.max(0,tr));
+}
+
+// ─── Density-matrix visual heatmap (canvas-based) ───────────────────────────
+function renderDMHeatmap(canvasId, rho, label, accentCol){
+  const canvas=document.getElementById(canvasId);
+  if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const N=4, pad=28, cell=(Math.min(W,H)-pad*2)/N;
+  ctx.clearRect(0,0,W,H);
+
+  // Build real-part matrix for colour scaling
+  const vals=[];
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++) vals.push(Math.abs(C.re(mg(rho,i,j))));
+  const maxV=Math.max(...vals,0.001);
+
+  // Row/col labels
+  const basisLbls=['00','01','10','11'];
+  ctx.font='9px Space Mono,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+
+  for(let i=0;i<N;i++){
+    const cy2=pad+i*cell+cell/2;
+    ctx.fillStyle='rgba(107,133,168,0.7)';
+    ctx.fillText('|'+basisLbls[i]+'⟩',pad/2,cy2);
+    ctx.fillText('|'+basisLbls[i]+'⟩',pad+i*cell+cell/2,pad/2);
+  }
+
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+    const re=C.re(mg(rho,i,j));
+    const im=mg(rho,i,j)[1];
+    const x=pad+j*cell, y=pad+i*cell;
+    const absVal=Math.abs(re)/maxV;
+
+    // Cell fill — colour from accent with opacity ~ magnitude
+    const isDiag=(i===j);
+    let r2,g2,b2;
+    if(isDiag){
+      // diagonal: accent colour
+      const hex=accentCol.replace('#','');
+      r2=parseInt(hex.substring(0,2),16);
+      g2=parseInt(hex.substring(2,4),16);
+      b2=parseInt(hex.substring(4,6),16);
+    } else {
+      // off-diagonal: complementary warm
+      r2=251;g2=191;b2=36;
+    }
+    ctx.fillStyle=`rgba(${r2},${g2},${b2},${0.05+absVal*0.65})`;
+    ctx.fillRect(x+1,y+1,cell-2,cell-2);
+
+    // Border
+    ctx.strokeStyle=`rgba(99,179,255,${0.06+absVal*0.25})`;
+    ctx.lineWidth=0.5;
+    ctx.strokeRect(x+1,y+1,cell-2,cell-2);
+
+    // Value text
+    const dispRe=re.toFixed(2);
+    const dispIm=im.toFixed(2);
+    ctx.fillStyle=absVal>0.15?'rgba(226,234,248,0.9)':'rgba(107,133,168,0.6)';
+    ctx.font=`${absVal>0.12?'bold ':''}8px Space Mono,monospace`;
+    if(Math.abs(im)>0.005){
+      ctx.fillText(dispRe,x+cell/2,y+cell/2-5);
+      ctx.fillStyle='rgba(248,196,113,0.7)';
+      ctx.font='7px Space Mono,monospace';
+      ctx.fillText((im>=0?'+':'')+dispIm+'i',x+cell/2,y+cell/2+5);
+    } else {
+      ctx.fillText(dispRe,x+cell/2,y+cell/2);
+    }
+
+    // Magnitude bar at bottom of cell
+    const barH=3;
+    ctx.fillStyle=`rgba(${r2},${g2},${b2},0.5)`;
+    ctx.fillRect(x+2,y+cell-barH-1,(cell-4)*absVal,barH);
+  }
+
+  // Label
+  ctx.fillStyle=accentCol; ctx.font='bold 9px Space Mono,monospace';
+  ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText(label,2,2);
+}
+
+// ═══════════════════════════════════════════════════════════
+// CHART.JS SETUP
+// ═══════════════════════════════════════════════════════════
+
+Chart.defaults.color='#6b85a8';
+Chart.defaults.font.family="'Space Mono', monospace";
+Chart.defaults.font.size=10;
+
+const chartOpts={
+  responsive:true, maintainAspectRatio:false, animation:{duration:180},
+  plugins:{legend:{display:false},tooltip:{
+    backgroundColor:'#111e35',borderColor:'rgba(99,179,255,0.3)',borderWidth:1,
+    titleColor:'#e2eaf8',bodyColor:'#6b85a8',
+    callbacks:{label:ctx=>`C = ${ctx.parsed.y.toFixed(4)}`}
+  }},
+  scales:{
+    x:{grid:{color:'rgba(99,179,255,0.06)'},ticks:{color:'#6b85a8',maxTicksLimit:6}},
+    y:{min:0,max:1,grid:{color:'rgba(99,179,255,0.06)'},ticks:{color:'#6b85a8',maxTicksLimit:5}}
+  }
+};
+
+let chartCurve=null, chartBar=null;
+
+function initCharts(){
+  const xs=Array.from({length:51},(_,i)=>i/50);
+  chartCurve=new Chart(document.getElementById('chart-curve'),{
+    type:'line',
+    data:{
+      labels:xs.map(x=>x.toFixed(2)),
+      datasets:[
+        {label:'Phase',data:[],borderColor:'#34d399',borderWidth:2,pointRadius:0,tension:0.35,fill:false},
+        {label:'Amplitude',data:[],borderColor:'#fbbf24',borderWidth:2,pointRadius:0,tension:0.35,fill:false,borderDash:[6,3]},
+        {label:'Depolar.',data:[],borderColor:'#f87171',borderWidth:2,pointRadius:0,tension:0.35,fill:false,borderDash:[2,4]},
+        {label:'Current',data:[],borderColor:'transparent',pointBackgroundColor:'#38bdf8',
+         pointBorderColor:'#38bdf8',pointRadius:7,showLine:false},
+      ]
+    },
+    options:{...chartOpts,
+      scales:{...chartOpts.scales,
+        x:{...chartOpts.scales.x,title:{display:true,text:'noise parameter (symmetric)',color:'#6b85a8'}},
+        y:{...chartOpts.scales.y,title:{display:true,text:'C(ρ)',color:'#6b85a8'}},
+      }
+    }
+  });
+
+  chartBar=new Chart(document.getElementById('chart-bar'),{
+    type:'bar',
+    data:{
+      labels:['Original','Phase','Amplitude','Depolar.'],
+      datasets:[{
+        data:[],
+        backgroundColor:['rgba(56,189,248,0.75)','rgba(52,211,153,0.75)','rgba(251,191,36,0.75)','rgba(248,113,113,0.75)'],
+        borderColor:['#38bdf8','#34d399','#fbbf24','#f87171'],
+        borderWidth:1, borderRadius:6, borderSkipped:false,
+      }]
+    },
+    options:{...chartOpts,
+      plugins:{...chartOpts.plugins,
+        tooltip:{...chartOpts.plugins.tooltip,callbacks:{label:ctx=>`C = ${ctx.parsed.y.toFixed(4)}`}}
+      },
+      scales:{...chartOpts.scales,
+        y:{...chartOpts.scales.y,title:{display:true,text:'C(ρ)',color:'#6b85a8'}},
+        x:{grid:{color:'rgba(99,179,255,0.06)'},ticks:{color:'#6b85a8'}}
+      }
+    }
+  });
+}
+
+
+
+// ═══════════════════════════════════════════════════════════
+// STATE & UPDATE LOGIC
+// ═══════════════════════════════════════════════════════════
+
+let activeChannel='phase';
+
+function setChannel(ch){
+  activeChannel=ch;
+  ['phase','amp','depol'].forEach(c=>{
+    document.getElementById('ctrl-'+c).style.display=c===ch?'':'none';
+    const t=document.getElementById('tab-'+c);
+    t.className='tab';
+    if(c===ch) t.classList.add('active-'+c);
+  });
+  const names={phase:'phase damping',amp:'amplitude damping',depol:'depolarizing'};
+  document.getElementById('m-noisy-lbl').textContent=names[ch];
+  document.getElementById('dm-noisy-lbl').textContent='After '+names[ch];
+  update();
+}
+
+function update(){
+  const alpha=parseInt(document.getElementById('sl-alpha').value)/100;
+  const beta=Math.sqrt(Math.max(0,1-alpha*alpha));
+  document.getElementById('v-alpha').textContent=alpha.toFixed(2);
+  document.getElementById('state-eq').textContent=
+    `|ψ⟩ = ${alpha.toFixed(3)}|00⟩ + ${beta.toFixed(3)}|11⟩`;
+
+  const g=parseInt(document.getElementById('sl-g').value)/100;
+  const l=parseInt(document.getElementById('sl-l').value)/100;
+  const p=parseInt(document.getElementById('sl-p').value)/100;
+
+  document.getElementById('v-g').textContent=g.toFixed(2);
+  document.getElementById('v-l').textContent=l.toFixed(2);
+  document.getElementById('v-p').textContent=p.toFixed(2);
+
+  const rho=buildRho(alpha);
+  const rhoPh=applyNoise(rho,kPhase(g),kPhase(g));
+  const rhoAm=applyNoise(rho,kAmp(l),  kAmp(l));
+  const rhoDp=applyNoise(rho,kDepol(p), kDepol(p));
+
+  const cOrig =concurrence(rho);
+  const cPhase=concurrence(rhoPh);
+  const cAmp  =concurrence(rhoAm);
+  const cDepol=concurrence(rhoDp);
+
+  const rhoActive=activeChannel==='phase'?rhoPh:activeChannel==='amp'?rhoAm:rhoDp;
+  const cActive  =activeChannel==='phase'?cPhase:activeChannel==='amp'?cAmp:cDepol;
+
+  // Metrics
+  document.getElementById('m-orig').textContent  =cOrig.toFixed(4);
+  document.getElementById('m-noisy').textContent =cActive.toFixed(4);
+  document.getElementById('m-loss').textContent  =Math.max(0,cOrig-cActive).toFixed(4);
+  document.getElementById('m-purity').textContent=purity(rhoActive).toFixed(4);
+
+  // Concurrence list
+  document.getElementById('cv-orig').textContent =cOrig.toFixed(4);
+  document.getElementById('cv-phase').textContent=cPhase.toFixed(4);
+  document.getElementById('cv-amp').textContent  =cAmp.toFixed(4);
+  document.getElementById('cv-depol').textContent=cDepol.toFixed(4);
+
+  // Curve chart
+  const xs=Array.from({length:51},(_,i)=>i/50);
+  const ysPh=xs.map(x=>concurrence(applyNoise(rho,kPhase(x),kPhase(x))));
+  const ysAm=xs.map(x=>concurrence(applyNoise(rho,kAmp(x),  kAmp(x))));
+  const ysDp=xs.map(x=>concurrence(applyNoise(rho,kDepol(x), kDepol(x))));
+
+  // Current parameter for the active channel; find nearest index for the dot
+  const curP=activeChannel==='phase'?g:activeChannel==='amp'?l:p;
+  const dotIdx=Math.round(curP*50);
+  chartCurve.data.datasets[0].data=ysPh;
+  chartCurve.data.datasets[1].data=ysAm;
+  chartCurve.data.datasets[2].data=ysDp;
+  // Place the dot as a full 51-point array with null everywhere except the current index
+  const dotData=Array(51).fill(null);
+  dotData[dotIdx]=cActive;
+  chartCurve.data.datasets[3].data=dotData;
+  chartCurve.data.labels=xs.map(x=>x.toFixed(2));
+  chartCurve.update();
+
+  // Bar chart
+  chartBar.data.datasets[0].data=[cOrig,cPhase,cAmp,cDepol];
+  chartBar.update();
+
+
+  // ── Density matrix heatmaps ────────────────────────────────
+  const accentCols={phase:'#34d399',amp:'#fbbf24',depol:'#f87171'};
+  const ac=accentCols[activeChannel]||'#38bdf8';
+  renderDMHeatmap('dm-canvas-orig',  rho,       'ρ original', '#38bdf8');
+  renderDMHeatmap('dm-canvas-noisy', rhoActive, 'ρ noisy',    ac);
+
+
+}
+
+function toggleDM(btn){
+  const body=document.getElementById('dm-body');
+  const hidden=body.style.display==='none';
+  body.style.display=hidden?'':'none';
+  btn.textContent=(hidden?'▼':'▶')+' Show density matrices';
+}
+
+// ── Boot ─────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded',()=>{
+  initCharts();
+  update();
+});
+</script>
+</body>
+</html>
